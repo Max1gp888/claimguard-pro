@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClaimGuard Pro - Insurance Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        * { font-family: 'Inter', sans-serif; }
+        
+        .mode-test { --primary: #f59e0b; --banner-bg: #fffbeb; --banner-text: #92400e; --banner-border: #f59e0b; }
+        .mode-live { --primary: #dc2626; --banner-bg: #fef2f2; --banner-text: #991b1b; --banner-border: #dc2626; }
+        
+        .mode-banner { background: var(--banner-bg); color: var(--banner-text); border-bottom: 3px solid var(--banner-border); }
+        .tab-active { border-bottom: 3px solid var(--primary); color: var(--primary); font-weight: 600; }
+        
+        .kanban-column { min-height: 200px; background: #f3f4f6; border-radius: 8px; padding: 12px; }
+        .claim-card { background: white; border-radius: 6px; padding: 12px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); cursor: move; transition: all 0.2s; }
+        .claim-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        
+        .help-bot { position: fixed; bottom: 24px; right: 24px; z-index: 50; }
+        .help-bot-button { width: 56px; height: 56px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); transition: all 0.3s; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .help-bot-button:hover { transform: scale(1.1); box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6); }
+        .chat-window { width: 380px; height: 500px; background: white; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); display: flex; flex-direction: column; overflow: hidden; animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        
+        .chat-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 16px; background: #f8fafc; }
+        .message { margin-bottom: 12px; max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; }
+        .message-user { background: #3b82f6; color: white; margin-left: auto; border-bottom-right-radius: 4px; }
+        .message-bot { background: white; color: #1f2937; border: 1px solid #e5e7eb; border-bottom-left-radius: 4px; }
+        
+        .gender-toggle { display: flex; background: rgba(255,255,255,0.2); border-radius: 20px; padding: 2px; }
+        .gender-btn { padding: 4px 12px; border-radius: 18px; border: none; background: transparent; color: white; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .gender-btn.active { background: white; color: #764ba2; font-weight: 600; }
+        
+        .mic-button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #e5e7eb; background: white; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .mic-button:hover { border-color: #3b82f6; color: #3b82f6; }
+        .mic-button.recording { background: #dc2626; border-color: #dc2626; color: white; animation: pulse 1s infinite; }
+        
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .priority-urgent { background: #fecaca; color: #991b1b; }
+        .priority-high { background: #fed7aa; color: #9a3412; }
+        .priority-normal { background: #dbeafe; color: #1e40af; }
+        .priority-low { background: #d1fae5; color: #065f46; }
+        
+        .status-badge { padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+        .search-highlight { background: #fef08a; padding: 0 2px; border-radius: 2px; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 100; }
+        .modal-content { background: white; padding: 24px; border-radius: 12px; max-width: 500px; width: 90%; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        
+        .audit-log { font-family: monospace; font-size: 12px; background: #1f2937; color: #10b981; padding: 12px; border-radius: 6px; max-height: 200px; overflow-y: auto; }
+        
+        .test-watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-45deg); font-size: 60px; color: rgba(245, 158, 11, 0.1); pointer-events: none; font-weight: bold; z-index: 0; }
+        
+        .voice-indicator { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: #fee2e2; color: #dc2626; border-radius: 12px; font-size: 12px; animation: pulse 1.5s infinite; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen mode-test" id="appBody">
+
+    <!-- Mode Switch Modal -->
+    <div id="modeModal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">⚠️ Mode Switch Confirmation</h2>
+            <div id="modalBody" class="mb-4 text-gray-600"></div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Admin Password</label>
+                <input type="password" id="modePassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter password">
+            </div>
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeModeModal()" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-md">Cancel</button>
+                <button onclick="confirmModeSwitch()" class="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Confirm Switch</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mode Banner -->
+    <div class="mode-banner px-4 py-3 text-center font-semibold text-sm sticky top-0 z-40">
+        <span id="modeBannerText">🧪 TEST MODE - Simulated Data Only - No Real Transactions</span>
+        <button onclick="initiateModeSwitch()" class="ml-4 px-3 py-1 bg-white bg-opacity-20 rounded-md text-xs hover:bg-opacity-30 transition">
+            Switch Mode
+        </button>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-[52px] z-30">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-gray-800">ClaimGuard Pro</h1>
+                        <p class="text-xs text-gray-500" id="modeSubtitle">Test Environment</p>
+                    </div>
+                </div>
+                
+                <nav class="hidden md:flex space-x-8">
+                    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-active px-3 py-5 text-sm font-medium transition-colors flex items-center gap-2">
+                        <i class="fas fa-chart-line"></i> Dashboard
+                    </button>
+                    <button onclick="switchTab('policies')" id="tab-policies" class="px-3 py-5 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors flex items-center gap-2">
+                        <i class="fas fa-file-contract"></i> Policies
+                    </button>
+                    <button onclick="switchTab('claims')" id="tab-claims" class="px-3 py-5 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors flex items-center gap-2">
+                        <i class="fas fa-exclamation-triangle"></i> Claims
+                    </button>
+                    <button onclick="switchTab('contractors')" id="tab-contractors" class="px-3 py-5 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors flex items-center gap-2">
+                        <i class="fas fa-hard-hat"></i> Contractors
+                    </button>
+                    <button onclick="switchTab('reports')" id="tab-reports" class="px-3 py-5 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors flex items-center gap-2">
+                        <i class="fas fa-chart-pie"></i> Reports
+                    </button>
+                    <button onclick="switchTab('admin')" id="tab-admin" class="px-3 py-5 text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors flex items-center gap-2">
+                        <i class="fas fa-cog"></i> Admin
+                    </button>
+                </nav>
+
+                <div class="flex items-center gap-4">
+                    <div class="relative">
+                        <input type="text" id="globalSearch" placeholder="Search policies, claims..." 
+                               class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-64"
+                               onkeyup="if(event.key==='Enter')performGlobalSearch()">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                    <div class="w-8 h-8 bg-gray-300 rounded-full flex items-center justify-center text-gray-600 cursor-pointer" onclick="alert('User Profile:\nAdmin User\nadmin@claimguard.com')">
+                        <i class="fas fa-user"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        
+        <!-- Dashboard -->
+        <div id="view-dashboard" class="tab-content">
+            <div class="mb-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Dashboard Overview</h2>
+                <div class="flex gap-2">
+                    <span id="connectionStatus" class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-medium flex items-center gap-1">
+                        <i class="fas fa-circle text-[8px]"></i> Connected
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-gray-500 text-sm">Total Policies</span>
+                        <i class="fas fa-file-contract text-blue-500 text-xl"></i>
+                    </div>
+                    <p class="text-3xl font-bold text-gray-800" id="stat-policies">0</p>
+                    <p class="text-xs text-green-600 mt-1"><i class="fas fa-arrow-up"></i> 12% from last month</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-gray-500 text-sm">Active Claims</span>
+                        <i class="fas fa-exclamation-circle text-amber-500 text-xl"></i>
+                    </div>
+                    <p class="text-3xl font-bold text-gray-800" id="stat-claims">0</p>
+                    <p class="text-xs text-amber-600 mt-1"><i class="fas fa-clock"></i> <span id="stat-attention">0</span> need attention</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-gray-500 text-sm">Pending Approvals</span>
+                        <i class="fas fa-clock text-purple-500 text-xl"></i>
+                    </div>
+                    <p class="text-3xl font-bold text-gray-800" id="stat-pending">0</p>
+                    <p class="text-xs text-gray-500 mt-1">Avg. 2.3 days wait</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-gray-500 text-sm">Monthly Revenue</span>
+                        <i class="fas fa-dollar-sign text-green-500 text-xl"></i>
+                    </div>
+                    <p class="text-3xl font-bold text-gray-800">$284K</p>
+                    <p class="text-xs text-green-600 mt-1"><i class="fas fa-arrow-up"></i> 8% from last month</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Claims Trend (Last 6 Months)</h3>
+                    <canvas id="claimsChart" height="200"></canvas>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Recent Activity</h3>
+                    <div class="space-y-3" id="activityFeed"></div>
+                </div>
+            </div>
+
+            <div class="mt-6 bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Quick Actions</h3>
+                <div class="flex flex-wrap gap-3">
+                    <button onclick="switchTab('claims'); setTimeout(openNewClaim, 300)" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2">
+                        <i class="fas fa-plus"></i> New Claim
+                    </button>
+                    <button onclick="switchTab('policies'); setTimeout(openNewPolicy, 300)" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2">
+                        <i class="fas fa-plus"></i> New Policy
+                    </button>
+                    <button onclick="switchTab('contractors')" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2">
+                        <i class="fas fa-search"></i> Find Contractor
+                    </button>
+                    <button onclick="generateTestData()" id="btn-test-data" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition flex items-center gap-2">
+                        <i class="fas fa-database"></i> Generate Test Data
+                    </button>
+                    <button onclick="resetTestData()" id="btn-reset-data" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition flex items-center gap-2">
+                        <i class="fas fa-trash"></i> Reset All Data
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Policies -->
+        <div id="view-policies" class="tab-content hidden">
+            <div class="mb-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Policy Management</h2>
+                <div class="flex gap-2">
+                    <button onclick="exportPolicies('pdf')" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition flex items-center gap-2 text-sm">
+                        <i class="fas fa-file-pdf"></i> PDF
+                    </button>
+                    <button onclick="exportPolicies('excel')" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2 text-sm">
+                        <i class="fas fa-file-excel"></i> Excel
+                    </button>
+                    <button onclick="exportPolicies('csv')" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition flex items-center gap-2 text-sm">
+                        <i class="fas fa-file-csv"></i> CSV
+                    </button>
+                    <button onclick="exportPolicies('json')" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition flex items-center gap-2 text-sm">
+                        <i class="fas fa-file-code"></i> JSON
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+                <div class="p-4 border-b border-gray-200 flex flex-wrap gap-4 items-center">
+                    <div class="relative flex-1 min-w-[200px]">
+                        <input type="text" id="policySearch" placeholder="Search by policy #, customer, or insurer..." 
+                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               onkeyup="searchPolicies()">
+                        <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    </div>
+                    <select id="filterInsurer" onchange="filterPolicies()" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Insurers</option>
+                        <option value="SafeGuard">SafeGuard Insurance</option>
+                        <option value="Liberty Mutual">Liberty Mutual</option>
+                        <option value="State Farm">State Farm</option>
+                        <option value="Allstate">Allstate</option>
+                        <option value="Progressive">Progressive</option>
+                    </select>
+                    <select id="filterStatus" onchange="filterPolicies()" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Statuses</option>
+                        <option value="active">Active</option>
+                        <option value="pending">Pending</option>
+                        <option value="expired">Expired</option>
+                    </select>
+                    <button onclick="openNewPolicy()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                        <i class="fas fa-plus mr-2"></i>Add Policy
+                    </button>
+                </div>
+
+                <div class="relative">
+                    <div id="policyWatermark" class="test-watermark">TEST DATA</div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-6 py-3 font-semibold text-gray-700 cursor-pointer hover:bg-gray-100" onclick="sortPolicies('id')">Policy # <i class="fas fa-sort ml-1"></i></th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700 cursor-pointer hover:bg-gray-100" onclick="sortPolicies('customer')">Customer <i class="fas fa-sort ml-1"></i></th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700">Insurer</th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700">Type</th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700 text-right">Coverage</th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700 text-right">Premium</th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700">Status</th>
+                                    <th class="px-6 py-3 font-semibold text-gray-700">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="policiesTableBody" class="divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                    <div class="px-6 py-4 border-t border-gray-200 flex justify-between items-center">
+                        <span class="text-sm text-gray-600" id="policyCount">Showing 0 policies</span>
+                        <div class="flex gap-2">
+                            <button onclick="changePage(-1)" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50"><i class="fas fa-chevron-left"></i></button>
+                            <span id="pageIndicator" class="px-3 py-1 text-sm">Page 1</span>
+                            <button onclick="changePage(1)" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Claims -->
+        <div id="view-claims" class="tab-content hidden">
+            <div class="mb-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Claims Processing</h2>
+                <button onclick="openNewClaim()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                    <i class="fas fa-plus mr-2"></i>Submit New Claim
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-6 gap-4 mb-6">
+                <div class="kanban-column" data-status="new" ondrop="drop(event, 'new')" ondragover="allowDrop(event)">
+                    <h4 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-blue-500 rounded-full"></span> New
+                        <span class="ml-auto text-xs bg-gray-200 px-2 py-1 rounded-full" id="count-new">0</span>
+                    </h4>
+                    <div id="claims-new" class="space-y-2"></div>
+                </div>
+                <div class="kanban-column" data-status="reviewing" ondrop="drop(event, 'reviewing')" ondragover="allowDrop(event)">
+                    <h4 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-yellow-500 rounded-full"></span> Reviewing
+                        <span class="ml-auto text-xs bg-gray-200 px-2 py-1 rounded-full" id="count-reviewing">0</span>
+                    </h4>
+                    <div id="claims-reviewing" class="space-y-2"></div>
+                </div>
+                <div class="kanban-column" data-status="approved" ondrop="drop(event, 'approved')" ondragover="allowDrop(event)">
+                    <h4 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-green-500 rounded-full"></span> Approved
+                        <span class="ml-auto text-xs bg-gray-200 px-2 py-1 rounded-full" id="count-approved">0</span>
+                    </h4>
+                    <div id="claims-approved" class="space-y-2"></div>
+                </div>
+                <div class="kanban-column" data-status="progress" ondrop="drop(event, 'progress')" ondragover="allowDrop(event)">
+                    <h4 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-purple-500 rounded-full"></span> In Progress
+                        <span class="ml-auto text-xs bg-gray-200 px-2 py-1 rounded-full" id="count-progress">0</span>
+                    </h4>
+                    <div id="claims-progress" class="space-y-2"></div>
+                </div>
+                <div class="kanban-column" data-status="settled" ondrop="drop(event, 'settled')" ondragover="allowDrop(event)">
+                    <h4 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-gray-500 rounded-full"></span> Settled
+                        <span class="ml-auto text-xs bg-gray-200 px-2 py-1 rounded-full" id="count-settled">0</span>
+                    </h4>
+                    <div id="claims-settled" class="space-y-2"></div>
+                </div>
+                <div class="kanban-column" data-status="rejected" ondrop="drop(event, 'rejected')" ondragover="allowDrop(event)">
+                    <h4 class="font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span class="w-3 h-3 bg-red-500 rounded-full"></span> Rejected
+                        <span class="ml-auto text-xs bg-gray-200 px-2 py-1 rounded-full" id="count-rejected">0</span>
+                    </h4>
+                    <div id="claims-rejected" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Recent Claims List</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold">Claim #</th>
+                                <th class="px-4 py-3 font-semibold">Policy</th>
+                                <th class="px-4 py-3 font-semibold">Customer</th>
+                                <th class="px-4 py-3 font-semibold">Type</th>
+                                <th class="px-4 py-3 font-semibold">Amount</th>
+                                <th class="px-4 py-3 font-semibold">Status</th>
+                                <th class="px-4 py-3 font-semibold">Priority</th>
+                                <th class="px-4 py-3 font-semibold">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="claimsTableBody" class="divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contractors -->
+        <div id="view-contractors" class="tab-content hidden">
+            <div class="mb-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Contractor Network</h2>
+                <button onclick="openNewContractor()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                    <i class="fas fa-plus mr-2"></i>Add Contractor
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="contractorsGrid"></div>
+        </div>
+
+        <!-- Reports -->
+        <div id="view-reports" class="tab-content hidden">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Analytics & Reports</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Claims by Insurer</h3>
+                    <canvas id="insurerChart"></canvas>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Monthly Settlement Trend</h3>
+                    <canvas id="settlementChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Generate Custom Report</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <select id="reportType" class="px-4 py-2 border border-gray-300 rounded-lg">
+                        <option value="claims">Claims Summary</option>
+                        <option value="financial">Financial Performance</option>
+                        <option value="contractors">Contractor Utilization</option>
+                        <option value="insurer">Insurer Comparison</option>
+                    </select>
+                    <input type="date" id="reportStart" class="px-4 py-2 border border-gray-300 rounded-lg">
+                    <input type="date" id="reportEnd" class="px-4 py-2 border border-gray-300 rounded-lg">
+                    <button onclick="generateReport()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        <i class="fas fa-play mr-2"></i>Generate
+                    </button>
+                </div>
+                <div id="reportOutput" class="hidden p-8 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 text-center">
+                    <i class="fas fa-chart-bar text-4xl text-gray-400 mb-3"></i>
+                    <p class="text-gray-600 font-medium">Report Generated</p>
+                    <p class="text-sm text-gray-500 mt-1" id="reportDetails"></p>
+                    <button onclick="exportReport()" class="mt-4 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                        <i class="fas fa-download mr-2"></i>Download Report
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin -->
+        <div id="view-admin" class="tab-content hidden">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">System Administration</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <i class="fas fa-toggle-on text-blue-500"></i> Mode Control
+                    </h3>
+                    <div class="p-4 bg-gray-50 rounded-lg mb-4">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-medium">Current Mode:</span>
+                            <span id="adminCurrentMode" class="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-bold">TEST MODE</span>
+                        </div>
+                        <div class="text-sm text-gray-600 mb-2">Last switched: <span id="lastSwitchTime">Never</span></div>
+                        <div class="text-sm text-gray-600">Switch count: <span id="switchCount">0</span></div>
+                    </div>
+                    <button onclick="initiateModeSwitch()" class="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium">
+                        <i class="fas fa-exchange-alt mr-2"></i>Switch to Live Mode
+                    </button>
+                    <div class="mt-4 p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-800">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Password: admin123 (Test only)
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <i class="fas fa-heartbeat text-green-500"></i> System Health
+                    </h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                            <span>Database Connection</span>
+                            <span id="dbStatus" class="text-green-600 font-medium"><i class="fas fa-check-circle mr-1"></i>Connected (Mock)</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                            <span>Email Service</span>
+                            <span id="emailStatus" class="text-amber-600 font-medium"><i class="fas fa-pause-circle mr-1"></i>Console Only</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                            <span>Payment Processing</span>
+                            <span id="paymentStatus" class="text-gray-600 font-medium"><i class="fas fa-ban mr-1"></i>Disabled</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                            <span>Speech Services</span>
+                            <span id="speechStatus" class="text-green-600 font-medium"><i class="fas fa-check-circle mr-1"></i>Browser API Ready</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 md:col-span-2">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <i class="fas fa-clipboard-list text-purple-500"></i> Audit Log
+                    </h3>
+                    <div class="audit-log" id="auditLog">
+                        <div>[SYSTEM] Test mode initialized</div>
+                        <div>[SYSTEM] Mock data loaded successfully</div>
+                        <div>[SYSTEM] Help bot ready with voice support</div>
+                    </div>
+                    <button onclick="clearAuditLog()" class="mt-3 text-sm text-red-600 hover:text-red-800">
+                        <i class="fas fa-trash mr-1"></i>Clear Log
+                    </button>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Data Management</h3>
+                    <div class="space-y-3">
+                        <button onclick="exportAllData()" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-left">
+                            <i class="fas fa-download mr-2"></i>Export All Data (JSON)
+                        </button>
+                        <button onclick="importData()" class="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-left">
+                            <i class="fas fa-upload mr-2"></i>Import Data
+                        </button>
+                        <button onclick="resetTestData()" class="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition text-left">
+                            <i class="fas fa-trash mr-2"></i>Reset to Default Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">User Management</h3>
+                    <div class="space-y-2 mb-4" id="userList">
+                        <div class="p-3 bg-gray-50 rounded flex justify-between items-center">
+                            <div>
+                                <div class="font-medium">Admin User</div>
+                                <div class="text-xs text-gray-500">admin@claimguard.com</div>
+                            </div>
+                            <span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs">Admin</span>
+                        </div>
+                        <div class="p-3 bg-gray-50 rounded flex justify-between items-center">
+                            <div>
+                                <div class="font-medium">Claims Manager</div>
+                                <div class="text-xs text-gray-500">manager@claimguard.com</div>
+                            </div>
+                            <span class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">Manager</span>
+                        </div>
+                    </div>
+                    <button onclick="alert('User creation: In test mode, this would add a mock user. In live mode, this would send an invitation email.')" class="w-full px-4 py-2 border-2 border-dashed border-gray-300 text-gray-600 rounded-lg hover:border-gray-400 transition">
+                        <i class="fas fa-plus mr-2"></i>Add User
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Help Bot -->
+    <div class="help-bot" id="helpBotContainer">
+        <button id="helpBotButton" onclick="toggleHelpBot()" class="help-bot-button">
+            <i class="fas fa-question"></i>
+        </button>
+
+        <div id="chatWindow" class="chat-window hidden">
+            <div class="chat-header">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                        <i class="fas fa-robot text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="font-semibold" id="botName">Claim Assistant</div>
+                        <div class="text-xs opacity-90" id="modeIndicator">Test Mode</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="gender-toggle">
+                        <button onclick="setVoiceGender('female')" id="btn-female" class="gender-btn active" title="Female Voice">♀</button>
+                        <button onclick="setVoiceGender('male')" id="btn-male" class="gender-btn" title="Male Voice">♂</button>
+                    </div>
+                    <button onclick="toggleHelpBot()" class="text-white hover:bg-white hover:bg-opacity-20 rounded p-1" title="Minimize">
+                        <i class="fas fa-minus"></i>
+                    </button>
+                    <button onclick="hideHelpBot()" class="text-white hover:bg-white hover:bg-opacity-20 rounded p-1" title="Hide Assistant">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <div class="message message-bot">
+                    <div class="flex items-start gap-2">
+                        <i class="fas fa-robot text-gray-400 mt-1"></i>
+                        <div>
+                            <p id="welcomeMessage">Hello! I'm your test environment assistant. I can help you navigate features using sample data. Try speaking or typing your questions!</p>
+                            <button onclick="speakText(document.getElementById('welcomeMessage').innerText)" class="mt-2 text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                <i class="fas fa-volume-up"></i> Read aloud
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <button id="micButton" onclick="toggleSpeechRecognition()" class="mic-button" title="Click to speak">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <input type="text" id="chatInput" placeholder="Type your message..." 
+                       class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                       onkeypress="if(event.key==='Enter')sendMessage()">
+                <button onclick="sendMessage()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+            
+            <div id="voiceStatus" class="hidden px-4 py-2 bg-gray-100 text-xs text-gray-600 flex items-center gap-2">
+                <span class="voice-indicator">
+                    <i class="fas fa-circle text-[8px]"></i> Listening...
+                </span>
+                <span id="interimText" class="italic"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Restore Trigger -->
+    <div id="botRestoreTrigger" onclick="restoreHelpBot()" 
+         class="fixed bottom-6 right-6 w-12 h-12 bg-gray-800 text-white rounded-full flex items-center justify-center cursor-pointer opacity-0 hover:opacity-100 transition-opacity z-40"
+         title="Alt+H to restore assistant">
+        <i class="fas fa-robot"></i>
+    </div>
+
+    <script>
+        // ==================== MODE MANAGEMENT ====================
+        let currentMode = 'TEST';
+        let modeSwitchCount = 0;
+        let lastSwitchTime = null;
+        const ADMIN_PASSWORD = 'admin123';
+
+        function initiateModeSwitch() {
+            const modal = document.getElementById('modeModal');
+            const body = document.getElementById('modalBody');
+            
+            if (currentMode === 'TEST') {
+                body.innerHTML = `
+                    <p class="mb-2 font-semibold text-red-600">You are about to switch to LIVE MODE.</p>
+                    <ul class="list-disc pl-5 text-sm space-y-1 mb-3">
+                        <li>Real database connections will be attempted</li>
+                        <li>Emails will be sent to real addresses</li>
+                        <li>Payment processing will be enabled</li>
+                        <li>All actions are permanent and legally binding</li>
+                        <li>Test data will be cleared from memory</li>
+                    </ul>
+                    <p class="text-sm text-gray-600">Ensure API keys are configured before proceeding.</p>
+                `;
+            } else {
+                body.innerHTML = `
+                    <p class="mb-2 font-semibold text-amber-600">Returning to TEST MODE.</p>
+                    <p class="text-sm mb-3">Live data will be cleared from browser memory. Recent changes may not be preserved.</p>
+                    <p class="text-sm text-gray-600">Recommended: Export important data before switching.</p>
+                `;
+            }
+            
+            modal.classList.remove('hidden');
+            document.getElementById('modePassword').value = '';
+            document.getElementById('modePassword').focus();
+        }
+
+        function closeModeModal() {
+            document.getElementById('modeModal').classList.add('hidden');
+        }
+
+        function confirmModeSwitch() {
+            const password = document.getElementById('modePassword').value;
+            if (password !== ADMIN_PASSWORD) {
+                alert('Incorrect password. Access denied.');
+                logAudit('Failed mode switch attempt - wrong password');
+                return;
+            }
+            closeModeModal();
+            performModeSwitch();
+        }
+
+        function performModeSwitch() {
+            const newMode = currentMode === 'TEST' ? 'LIVE' : 'TEST';
+            currentMode = newMode;
+            modeSwitchCount++;
+            lastSwitchTime = new Date().toLocaleString();
+            
+            // Update UI
+            document.getElementById('appBody').className = `min-h-screen ${newMode === 'TEST' ? 'mode-test' : 'mode-live'}`;
+            document.getElementById('modeBannerText').textContent = newMode === 'TEST' 
+                ? '🧪 TEST MODE - Simulated Data Only - No Real Transactions'
+                : '🔴 LIVE MODE - Real Data - All Actions Are Permanent';
+            document.getElementById('modeSubtitle').textContent = newMode === 'TEST' ? 'Test Environment' : 'Production Environment';
+            document.getElementById('adminCurrentMode').textContent = newMode + ' MODE';
+            document.getElementById('adminCurrentMode').className = newMode === 'TEST' 
+                ? 'px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-bold'
+                : 'px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm font-bold';
+            document.getElementById('lastSwitchTime').textContent = lastSwitchTime;
+            document.getElementById('switchCount').textContent = modeSwitchCount;
+            
+            // Update system status
+            document.getElementById('dbStatus').innerHTML = `<i class="fas fa-check-circle mr-1"></i>${newMode === 'TEST' ? 'Connected (Mock)' : 'Connected (Production)'}`;
+            document.getElementById('emailStatus').innerHTML = `<i class="fas fa-${newMode === 'TEST' ? 'pause' : 'check'}-circle mr-1"></i>${newMode === 'TEST' ? 'Console Only' : 'SendGrid Active'}`;
+            document.getElementById('paymentStatus').innerHTML = `<i class="fas fa-${newMode === 'TEST' ? 'ban' : 'check'}-circle mr-1"></i>${newMode === 'TEST' ? 'Disabled' : 'Stripe Ready'}`;
+            
+            // Update watermark
+            document.getElementById('policyWatermark').style.display = newMode === 'TEST' ? 'block' : 'none';
+            
+            // Update help bot
+            document.getElementById('modeIndicator').textContent = newMode === 'TEST' ? 'Test Mode' : 'Live Assistant';
+            document.getElementById('welcomeMessage').textContent = newMode === 'TEST'
+                ? "Hello! I'm your test environment assistant. I can help you navigate features using sample data."
+                : "Hello! I'm your claims assistant. How can I help you with real policies and claims today?";
+            
+            // Update buttons
+            document.getElementById('btn-test-data').style.display = newMode === 'LIVE' ? 'none' : 'inline-flex';
+            document.getElementById('btn-reset-data').style.display = newMode === 'LIVE' ? 'none' : 'inline-flex';
+            
+            logAudit(`Mode switched to ${newMode}`);
+            alert(`Switched to ${newMode} MODE successfully.`);
+            renderAll();
+        }
+
+        // ==================== DATA MANAGEMENT ====================
+        let policies = [];
+        let claims = [];
+        let contractors = [];
+        let currentPage = 1;
+        const itemsPerPage = 10;
+
+        function generateMockData() {
+            const insurers = ['SafeGuard Insurance', 'Liberty Mutual', 'State Farm', 'Allstate', 'Progressive'];
+            const types = ['Auto Comprehensive', 'Homeowners', 'Life Term', 'Health PPO', 'Commercial Liability'];
+            const firstNames = ['John', 'Jane', 'Robert', 'Maria', 'David', 'Sarah', 'Michael', 'Emily', 'James', 'Emma'];
+            const lastNames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez'];
+            
+            for (let i = 1; i <= 150; i++) {
+                const fname = firstNames[Math.floor(Math.random() * firstNames.length)];
+                const lname = lastNames[Math.floor(Math.random() * lastNames.length)];
+                policies.push({
+                    id: `POL-2024-${String(i).padStart(3, '0')}`,
+                    customer: `${fname} ${lname}`,
+                    insurer: insurers[Math.floor(Math.random() * insurers.length)],
+                    type: types[Math.floor(Math.random() * types.length)],
+                    coverage: Math.floor(Math.random() * 100000) + 50000,
+                    premium: Math.floor(Math.random() * 2000) + 500,
+                    start: '2024-01-01',
+                    end: '2025-01-01',
+                    status: ['active', 'pending', 'expired'][Math.floor(Math.random() * 3)]
+                });
+            }
+            
+            const claimTypes = ['Collision', 'Property Damage', 'Theft', 'Vandalism', 'Natural Disaster', 'Liability'];
+            const claimStatuses = ['new', 'reviewing', 'approved', 'progress', 'settled', 'rejected'];
+            const priorities = ['low', 'normal', 'high', 'urgent'];
+            
+            for (let i = 1; i <= 75; i++) {
+                const policy = policies[Math.floor(Math.random() * policies.length)];
+                claims.push({
+                    id: `CLM-2024-${String(i).padStart(3, '0')}`,
+                    policyId: policy.id,
+                    customer: policy.customer,
+                    type: claimTypes[Math.floor(Math.random() * claimTypes.length)],
+                    amount: Math.floor(Math.random() * 20000) + 1000,
+                    status: claimStatuses[Math.floor(Math.random() * claimStatuses.length)],
+                    priority: priorities[Math.floor(Math.random() * priorities.length)],
+                    date: new Date(2024, Math.floor(Math.random() * 12), Math.floor(Math.random() * 28) + 1).toISOString().split('T')[0]
+                });
+            }
+            
+            const specialties = ['Auto Repair', 'Home Restoration', 'Medical Services', 'Legal', 'Appraisal'];
+            for (let i = 1; i <= 25; i++) {
+                contractors.push({
+                    id: `CON-${String(i).padStart(3, '0')}`,
+                    name: `Contractor ${i}`,
+                    specialty: specialties[Math.floor(Math.random() * specialties.length)],
+                    rating: (Math.random() * 1.5 + 3.5).toFixed(1),
+                    available: Math.random() > 0.3,
+                    rate: Math.floor(Math.random() * 100) + 50,
+                    phone: `555-01${String(i).padStart(2, '0')}`
+                });
+            }
+        }
+
+        function resetTestData() {
+            if (!confirm('Reset all data to default? This cannot be undone.')) return;
+            policies = [];
+            claims = [];
+            contractors = [];
+            generateMockData();
+            renderAll();
+            logAudit('Test data reset to defaults');
+        }
+
+        function generateTestData() {
+            const insurers = ['SafeGuard Insurance', 'Liberty Mutual', 'State Farm'];
+            const types = ['Auto Comprehensive', 'Homeowners', 'Life Term'];
+            const firstNames = ['Alex', 'Jordan', 'Taylor', 'Morgan'];
+            const lastNames = ['Wilson', 'Anderson', 'Thomas', 'Jackson'];
+            
+            for (let i = 0; i < 10; i++) {
+                const num = policies.length + 1;
+                policies.push({
+                    id: `POL-2024-${String(num).padStart(3, '0')}`,
+                    customer: `${firstNames[Math.floor(Math.random() * firstNames.length)]} ${lastNames[Math.floor(Math.random() * lastNames.length)]}`,
+                    insurer: insurers[Math.floor(Math.random() * insurers.length)],
+                    type: types[Math.floor(Math.random() * types.length)],
+                    coverage: Math.floor(Math.random() * 100000) + 50000,
+                    premium: Math.floor(Math.random() * 2000) + 500,
+                    start: '2024-01-01',
+                    end: '2025-01-01',
+                    status: 'active'
+                });
+            }
+            renderPolicies();
+            logAudit('Generated 10 additional test policies');
+        }
+
+        // ==================== NAVIGATION ====================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            
+            document.querySelectorAll('nav button').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-gray-500');
+            });
+            document.getElementById(`tab-${tabName}`).classList.add('tab-active');
+            document.getElementById(`tab-${tabName}`).classList.remove('text-gray-500');
+            
+            if (tabName === 'dashboard') initCharts();
+            if (tabName === 'reports') initCharts();
+        }
+
+        // ==================== POLICIES ====================
+        function renderPolicies() {
+            const tbody = document.getElementById('policiesTableBody');
+            const search = document.getElementById('policySearch').value.toLowerCase();
+            const insurerFilter = document.getElementById('filterInsurer').value;
+            const statusFilter = document.getElementById('filterStatus').value;
+            
+            let filtered = policies.filter(p => {
+                const matchesSearch = p.id.toLowerCase().includes(search) || 
+                                    p.customer.toLowerCase().includes(search) ||
+                                    p.insurer.toLowerCase().includes(search);
+                const matchesInsurer = !insurerFilter || p.insurer === insurerFilter;
+                const matchesStatus = !statusFilter || p.status === statusFilter;
+                return matchesSearch && matchesInsurer && matchesStatus;
+            });
+            
+            const start = (currentPage - 1) * itemsPerPage;
+            const paginated = filtered.slice(start, start + itemsPerPage);
+            
+            tbody.innerHTML = paginated.map(p => `
+                <tr class="hover:bg-gray-50 transition">
+                    <td class="px-6 py-4 font-medium text-gray-900">${highlightSearch(p.id, search)}</td>
+                    <td class="px-6 py-4">${highlightSearch(p.customer, search)}</td>
+                    <td class="px-6 py-4">${p.insurer}</td>
+                    <td class="px-6 py-4">${p.type}</td>
+                    <td class="px-6 py-4 text-right">$${p.coverage.toLocaleString()}</td>
+                    <td class="px-6 py-4 text-right">$${p.premium.toLocaleString()}</td>
+                    <td class="px-6 py-4">
+                        <span class="status-badge ${p.status === 'active' ? 'bg-green-100 text-green-800' : p.status === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'}">
+                            ${p.status}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        <button onclick="editPolicy('${p.id}')" class="text-blue-600 hover:text-blue-800 mr-3"><i class="fas fa-edit"></i></button>
+                        <button onclick="deletePolicy('${p.id}')" class="text-red-600 hover:text-red-800"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('policyCount').textContent = `Showing ${Math.min(start + itemsPerPage, filtered.length)} of ${filtered.length} policies`;
+            document.getElementById('stat-policies').textContent = policies.length;
+        }
+
+        function highlightSearch(text, search) {
+            if (!search) return text;
+            const regex = new RegExp(`(${search})`, 'gi');
+            return text.replace(regex, '<span class="search-highlight">$1</span>');
+        }
+
+        function searchPolicies() { currentPage = 1; renderPolicies(); }
+        function filterPolicies() { currentPage = 1; renderPolicies(); }
+        function changePage(delta) { currentPage += delta; if (currentPage < 1) currentPage = 1; renderPolicies(); }
+        function sortPolicies(field) { policies.sort((a, b) => a[field].localeCompare(b[field])); renderPolicies(); }
+
+        function exportPolicies(format) {
+            const filtered = policies.filter(p => {
+                const search = document.getElementById('policySearch').value.toLowerCase();
+                const insurerFilter = document.getElementById('filterInsurer').value;
+                const statusFilter = document.getElementById('filterStatus').value;
+                return (p.id.toLowerCase().includes(search) || p.customer.toLowerCase().includes(search)) &&
+                       (!insurerFilter || p.insurer === insurerFilter) &&
+                       (!statusFilter || p.status === statusFilter);
+            });
+            
+            if (format === 'pdf') {
+                const printWindow = window.open('', '_blank');
+                const watermark = currentMode === 'TEST' ? '<div style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-45deg);font-size:60px;color:rgba(245,158,11,0.1);pointer-events:none;z-index:1000;">TEST DOCUMENT</div>' : '';
+                printWindow.document.write(`
+                    <html>
+                    <head>
+                        <title>Policy Export</title>
+                        <style>
+                            body { font-family: Arial; margin: 40px; }
+                            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                            th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+                            th { background: #f3f4f6; font-weight: bold; }
+                            h1 { color: #1f2937; }
+                            .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+                            .test-notice { background: #fef3c7; border: 2px solid #f59e0b; padding: 10px; margin-bottom: 20px; border-radius: 4px; }
+                        </style>
+                    </head>
+                    <body>
+                        ${watermark}
+                        <div class="header">
+                            <h1>Policy Report</h1>
+                            <div>Generated: ${new Date().toLocaleString()}<br>Mode: ${currentMode}</div>
+                        </div>
+                        ${currentMode === 'TEST' ? '<div class="test-notice"><strong>TEST DOCUMENT:</strong> This report contains sample data for testing purposes only. Not for distribution.</div>' : ''}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Policy #</th>
+                                    <th>Customer</th>
+                                    <th>Insurer</th>
+                                    <th>Type</th>
+                                    <th>Coverage</th>
+                                    <th>Premium</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filtered.map(p => `
+                                    <tr>
+                                        <td>${p.id}</td>
+                                        <td>${p.customer}</td>
+                                        <td>${p.insurer}</td>
+                                        <td>${p.type}</td>
+                                        <td>$${p.coverage.toLocaleString()}</td>
+                                        <td>$${p.premium.toLocaleString()}</td>
+                                        <td>${p.status}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                        <script>window.print();</script>
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                logAudit(`Exported ${filtered.length} policies to PDF`);
+                
+            } else if (format === 'excel') {
+                const ws = XLSX.utils.json_to_sheet(filtered);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Policies");
+                XLSX.writeFile(wb, `policies_export_${new Date().toISOString().split('T')[0]}.xlsx`);
+                logAudit(`Exported ${filtered.length} policies to Excel`);
+                
+            } else if (format === 'csv') {
+                const headers = ['id', 'customer', 'insurer', 'type', 'coverage', 'premium', 'status'];
+                const csv = [headers.join(','), ...filtered.map(p => headers.map(h => `"${p[h]}"`).join(','))].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `policies_export_${new Date().toISOString().split('T')[0]}.csv`;
+                a.click();
+                logAudit(`Exported ${filtered.length} policies to CSV`);
+                
+            } else if (format === 'json') {
+                const dataStr = JSON.stringify(filtered, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `policies_export_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                logAudit(`Exported ${filtered.length} policies to JSON`);
+            }
+        }
+
+        function openNewPolicy() {
+            const id = `POL-2024-${String(policies.length + 1).padStart(3, '0')}`;
+            const customer = prompt('Enter customer name:');
+            if (!customer) return;
+            policies.push({
+                id: id,
+                customer: customer,
+                insurer: 'SafeGuard Insurance',
+                type: 'Auto Comprehensive',
+                coverage: 50000,
+                premium: 1000,
+                start: '2024-01-01',
+                end: '2025-01-01',
+                status: 'active'
+            });
+            renderPolicies();
+            logAudit(`Created new policy ${id} for ${customer}`);
+        }
+
+        function editPolicy(id) {
+            const p = policies.find(x => x.id === id);
+            if (!p) return;
+            const newStatus = prompt('Enter new status (active/pending/expired):', p.status);
+            if (newStatus && ['active', 'pending', 'expired'].includes(newStatus)) {
+                p.status = newStatus;
+                renderPolicies();
+                logAudit(`Updated policy ${id} status to ${newStatus}`);
+            }
+        }
+
+        function deletePolicy(id) {
+            if (!confirm(`Delete policy ${id}? This cannot be undone in live mode!`)) return;
+            policies = policies.filter(p => p.id !== id);
+            renderPolicies();
+            logAudit(`Deleted policy ${id}`);
+        }
+
+        // ==================== CLAIMS ====================
+        function renderClaims() {
+            const statuses = ['new', 'reviewing', 'approved', 'progress', 'settled', 'rejected'];
+            statuses.forEach(status => {
+                const container = document.getElementById(`claims-${status}`);
+                const statusClaims = claims.filter(c => c.status === status);
+                document.getElementById(`count-${status}`).textContent = statusClaims.length;
+                
+                container.innerHTML = statusClaims.map(c => `
+                    <div class="claim-card" draggable="true" ondragstart="drag(event, '${c.id}')" onclick="viewClaim('${c.id}')">
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="font-semibold text-sm">${c.id}</span>
+                            <span class="text-xs px-2 py-1 rounded priority-${c.priority}">${c.priority}</span>
+                        </div>
+                        <div class="text-xs text-gray-600 mb-1">${c.customer}</div>
+                        <div class="text-xs text-gray-500">${c.type}</div>
+                        <div class="mt-2 font-semibold text-sm">$${c.amount.toLocaleString()}</div>
+                    </div>
+                `).join('');
+            });
+            
+            document.getElementById('claimsTableBody').innerHTML = claims.slice(0, 10).map(c => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3 font-medium">${c.id}</td>
+                    <td class="px-4 py-3">${c.policyId}</td>
+                    <td class="px-4 py-3">${c.customer}</td>
+                    <td class="px-4 py-3">${c.type}</td>
+                    <td class="px-4 py-3">$${c.amount.toLocaleString()}</td>
+                    <td class="px-4 py-3">
+                        <span class="status-badge ${c.status === 'settled' ? 'bg-green-100 text-green-800' : c.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-blue-100 text-blue-800'}">
+                            ${c.status}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="text-xs px-2 py-1 rounded priority-${c.priority}">${c.priority}</span>
+                    </td>
+                    <td class="px-4 py-3">
+                        <button onclick="updateClaimStatus('${c.id}')" class="text-blue-600 hover:text-blue-800"><i class="fas fa-edit"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('stat-claims').textContent = claims.filter(c => c.status !== 'settled' && c.status !== 'rejected').length;
+            document.getElementById('stat-attention').textContent = claims.filter(c => c.status === 'new' || c.status === 'reviewing').length;
+            document.getElementById('stat-pending').textContent = claims.filter(c => c.status === 'reviewing' || c.status === 'approved').length;
+        }
+
+        function drag(ev, claimId) { ev.dataTransfer.setData("claimId", claimId); }
+        function allowDrop(ev) { ev.preventDefault(); }
+        function drop(ev, newStatus) {
+            ev.preventDefault();
+            const claimId = ev.dataTransfer.getData("claimId");
+            const claim = claims.find(c => c.id === claimId);
+            if (claim) {
+                claim.status = newStatus;
+                renderClaims();
+                logAudit(`Moved claim ${claimId} to ${newStatus}`);
+            }
+        }
+
+        function openNewClaim() {
+            const policyId = prompt('Enter Policy ID (e.g., POL-2024-001):');
+            if (!policyId) return;
+            const policy = policies.find(p => p.id === policyId);
+            if (!policy) { alert('Policy not found!'); return; }
+            const type = prompt('Enter claim type (Collision/Property Damage/etc):');
+            const amount = parseInt(prompt('Enter claim amount:'));
+            const id = `CLM-2024-${String(claims.length + 1).padStart(3, '0')}`;
+            claims.push({
+                id: id,
+                policyId: policyId,
+                customer: policy.customer,
+                type: type || 'General',
+                amount: amount || 1000,
+                status: 'new',
+                priority: 'normal',
+                date: new Date().toISOString().split('T')[0]
+            });
+            renderClaims();
+            logAudit(`Created new claim ${id} for policy ${policyId}`);
+        }
+
+        function viewClaim(id) {
+            const c = claims.find(x => x.id === id);
+            alert(`Claim: ${c.id}\nCustomer: ${c.customer}\nType: ${c.type}\nAmount: $${c.amount.toLocaleString()}\nStatus: ${c.status}\nPriority: ${c.priority}`);
+        }
+
+        function updateClaimStatus(id) {
+            const c = claims.find(x => x.id === id);
+            const newStatus = prompt('Enter new status (new/reviewing/approved/progress/settled/rejected):', c.status);
+            if (newStatus && ['new', 'reviewing', 'approved', 'progress', 'settled', 'rejected'].includes(newStatus)) {
+                c.status = newStatus;
+                renderClaims();
+                logAudit(`Updated claim ${id} status to ${newStatus}`);
+            }
+        }
+
+        // ==================== CONTRACTORS ====================
+        function renderContractors() {
+            document.getElementById('contractorsGrid').innerHTML = contractors.map(c => `
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="w-16 h-16 bg-gradient-to-br from-blue-400 to-purple-500 rounded-full flex items-center justify-center text-white text-2xl font-bold">
+                            ${c.name.charAt(10)}
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-medium ${c.available ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}">
+                            ${c.available ? 'Available' : 'Busy'}
+                        </span>
+                    </div>
+                    <h3 class="font-bold text-lg text-gray-800 mb-1">${c.name}</h3>
+                    <p class="text-sm text-gray-500 mb-3">${c.specialty}</p>
+                    <div class="flex items-center gap-1 mb-3">
+                        ${Array(5).fill(0).map((_, i) => `<i class="fas fa-star ${i < Math.floor(c.rating) ? 'text-yellow-400' : 'text-gray-300'} text-sm"></i>`).join('')}
+                        <span class="text-sm text-gray-600 ml-1">${c.rating}</span>
+                    </div>
+                    <div class="space-y-2 text-sm text-gray-600 mb-4">
+                        <div class="flex justify-between">
+                            <span>Rate:</span>
+                            <span class="font-medium">$${c.rate}/hr</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Phone:</span>
+                            <span class="font-medium">${currentMode === 'TEST' ? c.phone.replace(/\d{4}$/, 'XXXX') : c.phone}</span>
+                        </div>
+                    </div>
+                    <button onclick="assignContractor('${c.id}')" class="w-full py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium">
+                        Assign to Claim
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function assignContractor(contractorId) {
+            const claimId = prompt('Enter Claim ID to assign:');
+            if (!claimId) return;
+            const claim = claims.find(c => c.id === claimId);
+            if (!claim) { alert('Claim not found!'); return; }
+            logAudit(`Assigned contractor ${contractorId} to claim ${claimId}`);
+            alert(`Contractor ${contractorId} assigned to ${claimId} successfully!`);
+        }
+
+        function openNewContractor() {
+            const name = prompt('Enter contractor name:');
+            if (!name) return;
+            const id = `CON-${String(contractors.length + 1).padStart(3, '0')}`;
+            contractors.push({
+                id: id,
+                name: name,
+                specialty: 'Auto Repair',
+                rating: 4.5,
+                available: true,
+                rate: 75,
+                phone: '555-0199'
+            });
+            renderContractors();
+            logAudit(`Added contractor ${id}: ${name}`);
+        }
+
+        // ==================== CHARTS ====================
+        let claimsChart, insurerChart, settlementChart;
+
+        function initCharts() {
+            setTimeout(() => {
+                const ctx1 = document.getElementById('claimsChart');
+                if (ctx1) {
+                    if (claimsChart) claimsChart.destroy();
+                    claimsChart = new Chart(ctx1, {
+                        type: 'line',
+                        data: {
+                            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                            datasets: [{
+                                label: 'New Claims',
+                                data: [12, 19, 15, 25, 22, 30],
+                                borderColor: 'rgb(59, 130, 246)',
+                                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            }, {
+                                label: 'Settled',
+                                data: [8, 15, 12, 20, 18, 25],
+                                borderColor: 'rgb(34, 197, 94)',
+                                backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                    });
+                }
+
+                const ctx2 = document.getElementById('insurerChart');
+                if (ctx2) {
+                    if (insurerChart) insurerChart.destroy();
+                    insurerChart = new Chart(ctx2, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['SafeGuard', 'Liberty Mutual', 'State Farm', 'Allstate', 'Progressive'],
+                            datasets: [{ data: [30, 25, 20, 15, 10], backgroundColor: ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444'] }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+                    });
+                }
+
+                const ctx3 = document.getElementById('settlementChart');
+                if (ctx3) {
+                    if (settlementChart) settlementChart.destroy();
+                    settlementChart = new Chart(ctx3, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                            datasets: [{ label: 'Settlement Amount ($K)', data: [45, 52, 48, 61, 55, 67], backgroundColor: 'rgba(139, 92, 246, 0.8)' }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                    });
+                }
+            }, 100);
+        }
+
+        // ==================== HELP BOT & VOICE ====================
+        let isChatOpen = false;
+        let isBotHidden = false;
+        let voiceGender = 'female';
+        let recognition = null;
+        let isRecording = false;
+
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            
+            recognition.onresult = (event) => {
+                let interim = '';
+                let final = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) final += event.results[i][0].transcript;
+                    else interim += event.results[i][0].transcript;
+                }
+                document.getElementById('interimText').textContent = interim;
+                if (final) {
+                    document.getElementById('chatInput').value = final;
+                    document.getElementById('voiceStatus').classList.add('hidden');
+                    isRecording = false;
+                    updateMicButton();
+                    sendMessage();
+                }
+            };
+            
+            recognition.onerror = () => {
+                document.getElementById('voiceStatus').classList.add('hidden');
+                isRecording = false;
+                updateMicButton();
+                addMessage('bot', 'Sorry, I could not hear you. Please try again or type your message.');
+            };
+            
+            recognition.onend = () => {
+                if (isRecording) {
+                    document.getElementById('voiceStatus').classList.add('hidden');
+                    isRecording = false;
+                    updateMicButton();
+                }
+            };
+        }
+
+        function toggleHelpBot() {
+            const chatWindow = document.getElementById('chatWindow');
+            const button = document.getElementById('helpBotButton');
+            if (isChatOpen) {
+                chatWindow.classList.add('hidden');
+                button.classList.remove('hidden');
+                isChatOpen = false;
+            } else {
+                chatWindow.classList.remove('hidden');
+                button.classList.add('hidden');
+                isChatOpen = true;
+                isBotHidden = false;
+            }
+        }
+
+        function hideHelpBot() {
+            document.getElementById('chatWindow').classList.add('hidden');
+            document.getElementById('helpBotButton').classList.add('hidden');
+            document.getElementById('botRestoreTrigger').style.opacity = '0.5';
+            isChatOpen = false;
+            isBotHidden = true;
+        }
+
+        function restoreHelpBot() {
+            document.getElementById('helpBotButton').classList.remove('hidden');
+            document.getElementById('botRestoreTrigger').style.opacity = '0';
+            isBotHidden = false;
+        }
+
+        function setVoiceGender(gender) {
+            voiceGender = gender;
+            document.getElementById('btn-female').classList.toggle('active', gender === 'female');
+            document.getElementById('btn-male').classList.toggle('active', gender === 'male');
+            speakText(gender === 'female' ? "Hello, I'm Sarah, your assistant." : "Hello, I'm James, your assistant.");
+        }
+
+        function speakText(text) {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => voiceGender === 'female' 
+                ? (v.name.includes('Female') || v.name.includes('Samantha') || v.name.includes('Victoria') || v.name.includes('Zira'))
+                : (v.name.includes('Male') || v.name.includes('Daniel') || v.name.includes('Google US English')));
+            if (preferredVoice) utterance.voice = preferredVoice;
+            utterance.rate = 0.9;
+            utterance.pitch = voiceGender === 'male' ? 0.8 : 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function toggleSpeechRecognition() {
+            if (!recognition) { alert('Speech recognition is not supported in your browser. Please use Chrome or Edge.'); return; }
+            if (isRecording) {
+                recognition.stop();
+                isRecording = false;
+                document.getElementById('voiceStatus').classList.add('hidden');
+            } else {
+                recognition.start();
+                isRecording = true;
+                document.getElementById('voiceStatus').classList.remove('hidden');
+                document.getElementById('interimText').textContent = '';
+            }
+            updateMicButton();
+        }
+
+        function updateMicButton() {
+            const btn = document.getElementById('micButton');
+            btn.classList.toggle('recording', isRecording);
+            btn.innerHTML = isRecording ? '<i class="fas fa-stop"></i>' : '<i class="fas fa-microphone"></i>';
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+            addMessage('user', text);
+            input.value = '';
+            setTimeout(() => {
+                const response = generateBotResponse(text);
+                addMessage('bot', response);
+                speakText(response);
+            }, 500);
+        }
+
+        function addMessage(sender, text) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = `message message-${sender}`;
+            if (sender === 'bot') {
+                div.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <i class="fas fa-robot text-gray-400 mt-1"></i>
+                        <div>
+                            <p>${text}</p>
+                            <button onclick="speakText('${text.replace(/'/g, "\\'")}')" class="mt-2 text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1">
+                                <i class="fas fa-volume-up"></i> Read aloud
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                div.textContent = text;
+            }
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function generateBotResponse(input) {
+            const lower = input.toLowerCase();
+            if (currentMode === 'TEST') {
+                if (lower.includes('new claim')) return "In test mode, I can simulate creating a claim. Click the 'Submit New Claim' button in the Claims tab to practice.";
+                if (lower.includes('policy')) return "We have " + policies.length + " test policies. You can view them in the Policies tab and export them in various formats.";
+                if (lower.includes('export') || lower.includes('pdf')) return "You can export policies as PDF, Excel, CSV, or JSON. The PDF will have a 'TEST DOCUMENT' watermark.";
+                if (lower.includes('live') || lower.includes('mode')) return "To switch to live mode, go to the Admin tab and click 'Switch to Live Mode'. You'll need the admin password.";
+                if (lower.includes('voice') || lower.includes('speak')) return "I can speak! Click the speaker icon on any of my messages, or use the male/female toggle in my header to change my voice.";
+                return "I'm your test assistant. I can help you navigate the system, explain features, or simulate actions. What would you like to try?";
+            } else {
+                if (lower.includes('new claim')) return "I'll help you file a new claim. Please have your policy number ready. Would you like to proceed?";
+                if (lower.includes('policy')) return "I can look up your policy details. Please provide your policy number for assistance.";
+                if (lower.includes('status')) return "I can check the status of your existing claim. Please provide your claim number.";
+                if (lower.includes('contact') || lower.includes('help')) return "For immediate assistance, please call our support line at 1-800-CLAIMS or email support@claimguard.com.";
+                return "I'm here to help with your insurance needs. I can assist with claims, policy questions, or finding a contractor. What do you need?";
+            }
+        }
+
+        document.addEventListener('keydown', (e) => { if (e.altKey && e.key === 'h') restoreHelpBot(); });
+
+        // ==================== UTILITY ====================
+        function logAudit(message) {
+            const log = document.getElementById('auditLog');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.textContent = `[${time}] ${message}`;
+            log.insertBefore(entry, log.firstChild);
+        }
+
+        function clearAuditLog() { document.getElementById('auditLog').innerHTML = '<div>[SYSTEM] Log cleared</div>'; }
+
+        function performGlobalSearch() {
+            const query = document.getElementById('globalSearch').value.toLowerCase();
+            if (!query) return;
+            const policyMatch = policies.find(p => p.id.toLowerCase().includes(query) || p.customer.toLowerCase().includes(query));
+            if (policyMatch) {
+                switchTab('policies');
+                document.getElementById('policySearch').value = query;
+                searchPolicies();
+                return;
+            }
+            const claimMatch = claims.find(c => c.id.toLowerCase().includes(query) || c.customer.toLowerCase().includes(query));
+            if (claimMatch) {
+                switchTab('claims');
+                return;
+            }
+            alert('No results found for: ' + query);
+        }
+
+        function generateReport() {
+            const type = document.getElementById('reportType').value;
+            document.getElementById('reportOutput').classList.remove('hidden');
+            document.getElementById('reportDetails').textContent = `${type.charAt(0).toUpperCase() + type.slice(1)} report generated with current data`;
+            logAudit(`Generated ${type} report`);
+        }
+
+        function exportReport() {
+            alert('Report download would start here. In test mode, this generates a sample PDF.');
+            logAudit('Exported report');
+        }
+
+        function exportAllData() {
+            const data = { policies, claims, contractors, exportDate: new Date().toISOString(), mode: currentMode };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `claimguard_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            logAudit('Exported all data');
+        }
+
+        function importData() { alert('Import feature: Select a JSON file to import.'); }
+
+        function renderAll() {
+            renderPolicies();
+            renderClaims();
+            renderContractors();
+        }
+
+        // ==================== INIT ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            generateMockData();
+            renderAll();
+            
+            const activities = [
+                'New claim CLM-2024-076 submitted by John Smith',
+                'Policy POL-2024-042 renewed for 1 year',
+                'Contractor Mike Johnson assigned to CLM-2024-065',
+                'Claim CLM-2024-058 approved for $12,500',
+                'New policy POL-2024-151 created for Sarah Williams'
+            ];
+            document.getElementById('activityFeed').innerHTML = activities.map(a => `
+                <div class="flex items-start gap-3 text-sm">
+                    <div class="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                    <div class="text-gray-600">${a}</div>
+                    <div class="ml-auto text-xs text-gray-400">${Math.floor(Math.random() * 60)}m ago</div>
+                </div>
+            `).join('');
+            
+            setTimeout(initCharts, 500);
+            window.speechSynthesis.getVoices();
+            logAudit('Application initialized in TEST mode');
+            console.log('ClaimGuard Pro ready. Alt+H to restore help bot.');
+        });
+    </script>
+</body>
+</html>
